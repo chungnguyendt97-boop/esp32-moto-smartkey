@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ESP32 Moto Smartkey</title>
+  <style>
+    :root {
+      --bg: #0b111e;
+      --card: #131c2e;
+      --border: #22304a;
+      --text: #eef2ff;
+      --muted: #8b9bb8;
+      --primary: #3b82f6;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+    }
+    .app {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+    }
+    .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .badge {
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #1f2937;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .badge.ok { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+    .badge.locked { background: rgba(239, 68, 68, 0.16); color: #f87171; }
+    .badge.warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .stat {
+      background: #0d1524;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .stat-label { font-size: 11px; color: var(--muted); }
+    .stat-val { font-size: 15px; font-weight: 700; margin-top: 4px; }
+
+    .row { display: flex; gap: 8px; align-items: center; }
+    input[type="password"], input[type="text"], input[type="number"] {
+      width: 100%;
+      background: #0d1524;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 15px;
+      outline: none;
+    }
+    input:focus { border-color: var(--primary); }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      color: white;
+      background: #25334d;
+      transition: opacity .15s, transform .08s;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); }
+    .btn-success { background: var(--success); }
+    .btn-danger { background: var(--danger); }
+    .btn-warn { background: var(--warn); color: #111827; }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .actions button {
+      padding: 16px 12px;
+      font-size: 15px;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin: 0 0 10px 0;
+    }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .switch-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .log {
+      background: #070b14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12px;
+      color: #93c5fd;
+      max-height: 150px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .notice {
+      font-size: 12px;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 10px;
+      padding: 10px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div id="browserWarn" class="notice"></div>
+
+    <div class="card">
+      <div class="header">
+        <div>
+          <h1 class="title">ESP32 Moto Smartkey</h1>
+          <div class="subtitle" id="connText">Chưa kết nối thiết bị</div>
+        </div>
+        <span class="badge locked" id="lockBadge">ĐANG KHÓA</span>
+      </div>
+
+      <div class="status-grid">
+        <div class="stat">
+          <div class="stat-label">Ắc quy (12V)</div>
+          <div class="stat-val" id="vbatVal">-- V</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Tín hiệu BLE</div>
+          <div class="stat-val" id="rssiVal">-- dBm</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Động cơ</div>
+          <div class="stat-val" id="engVal">--</div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top: 12px;">
+        <button id="btnConnect" class="btn-primary" style="flex:1;">Kết nối ESP32 (BLE)</button>
+        <button id="btnDisconnect" style="display:none;">Ngắt</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="section-title">Mã PIN bảo mật (HMAC-SHA256)</p>
+      <div class="row">
+        <input id="pinInput" type="password" inputmode="numeric" maxlength="12" placeholder="Nhập PIN (mặc định 123456)" />
+        <button id="btnAuth" disabled>Xác thực</button>
+      </div>
+      <div class="subtitle" style="margin-top:6px;">
+        PIN được dùng để ký HMAC cho từng lệnh, không truyền thô qua Bluetooth.
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="section-title">Điều khiển xe</p>
+      <div class="actions">
+        <button id="btnUnlock" class="btn-success" disabled>Mở khóa</button>
+        <button id="btnLock" class="btn-danger" disabled>Khóa xe</button>
+        <button id="btnStart" class="btn-warn" disabled>Đề máy</button>
+        <button id="btnFind" disabled>Tìm xe</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="section-title">Tự động mở/khóa khi lại gần (Proximity)</p>
+      <div class="switch-row">
+        <span>Bật Proximity BLE</span>
+        <input id="proxEnabled" type="checkbox" style="width:20px;height:20px;" />
+      </div>
+      <div class="row">
+        <div class="field" style="flex:1;">
+          <label>Ngưỡng mở (dBm)</label>
+          <input id="unlockRssi" type="number" value="-62" min="-95" max="-20" />
+        </div>
+        <div class="field" style="flex:1;">
+          <label>Ngưỡng khóa (dBm)</label>
+          <input id="lockRssi" type="number" value="-82" min="-105" max="-30" />
+        </div>
+      </div>
+      <button id="btnSaveProx" style="width:100%;" disabled>Lưu cấu hình Proximity</button>
+    </div>
+
+    <div class="card">
+      <p class="section-title">Đổi mã PIN trên ESP32</p>
+      <div class="row">
+        <input id="newPinInput" type="password" inputmode="numeric" maxlength="12" placeholder="PIN mới (4-12 ký tự)" />
+        <button id="btnChangePin" disabled>Đổi PIN</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="section-title">Nhật ký sự kiện</p>
+      <div id="logBox" class="log">Sẵn sàng. Hãy nhấn "Kết nối ESP32 (BLE)".</div>
+    </div>
+  </div>
+
+  <script>
+    const SERVICE_UUID        = 'a8f20001-3b7c-4d9a-9f1e-8c6b5d4e3a20';
+    const CHAR_CHALLENGE_UUID = 'a8f20002-3b7c-4d9a-9f1e-8c6b5d4e3a20';
+    const CHAR_COMMAND_UUID   = 'a8f20003-3b7c-4d9a-9f1e-8c6b5d4e3a20';
+    const CHAR_STATUS_UUID    = 'a8f20004-3b7c-4d9a-9f1e-8c6b5d4e3a20';
+
+    const CMD = {
+      UNLOCK: 0x01,
+      LOCK: 0x02,
+      START: 0x03,
+      FIND_BIKE: 0x04,
+      AUTH_PING: 0x05,
+      SET_PROX: 0x06,
+      CHANGE_PIN: 0x07,
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const enc = new TextEncoder();
+    const dec = new TextDecoder();
+
+    let bleDevice = null;
+    let challengeChar = null;
+    let commandChar = null;
+    let statusChar = null;
+    let currentNonce = null;
+    let isBusy = false;
+
+    function addLog(msg) {
+      const box = $('logBox');
+      const t = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+      box.textContent = `[${t}] ${msg}\n` + box.textContent.slice(0, 2000);
+    }
+
+    function setConnectedUi(connected) {
+      $('btnConnect').style.display = connected ? 'none' : 'block';
+      $('btnDisconnect').style.display = connected ? 'block' : 'none';
+      $('connText').textContent = connected
+        ? `Đã kết nối: ${bleDevice?.name || 'ESP32-MOTO-KEY'}`
+        : 'Chưa kết nối thiết bị';
+
+      ['btnAuth', 'btnUnlock', 'btnLock', 'btnStart', 'btnFind', 'btnSaveProx', 'btnChangePin']
+        .forEach(id => { $(id).disabled = !connected; });
+    }
+
+    function updateStatusUi(st) {
+      const badge = $('lockBadge');
+      if (st.locked === 0) {
+        badge.textContent = 'ĐÃ MỞ KHÓA';
+        badge.className = 'badge ok';
+      } else {
+        badge.textContent = 'ĐANG KHÓA';
+        badge.className = 'badge locked';
+      }
+
+      $('vbatVal').textContent = (typeof st.vbat === 'number' && st.vbat > 1)
+        ? `${st.vbat.toFixed(1)} V` : '-- V';
+      $('rssiVal').textContent = (typeof st.rssi === 'number' && st.rssi > -120)
+        ? `${st.rssi} dBm` : '-- dBm';
+      $('engVal').textContent = st.eng ? 'ĐANG NỔ' : 'TẮT';
+
+      if (typeof st.prox === 'number') $('proxEnabled').checked = (st.prox === 1);
+      if (typeof st.urssi === 'number') $('unlockRssi').value = st.urssi;
+      if (typeof st.lrssi === 'number') $('lockRssi').value = st.lrssi;
+
+      if (st.evt) addLog(`ESP32: ${st.evt} (auth=${st.auth ? 'OK' : 'NO'})`);
+    }
+
+    async function hmacSha256(pinStr, msgBytes) {
+      const key = await crypto.subtle.importKey(
+        'raw',
+        enc.encode(pinStr),
+        { name: 'HMAC', hash: 'SHA-256' },
+        false,
+        ['sign']
+      );
+      const sig = await crypto.subtle.sign('HMAC', key, msgBytes);
+      return new Uint8Array(sig);
+    }
+
+    async function refreshNonce() {
+      const dv = await challengeChar.readValue();
+      currentNonce = new Uint8Array(dv.buffer.slice(dv.byteOffset, dv.byteOffset + dv.byteLength));
+    }
+
+    async function sendSignedCommand(cmdByte, extraBytes = new Uint8Array(0)) {
+      if (!commandChar || !challengeChar) return;
+      const pin = $('pinInput').value.trim();
+      if (pin.length < 4) {
+        addLog('Lỗi: Vui lòng nhập PIN hợp lệ (>= 4 ký tự).');
+        return;
+      }
+      if (isBusy) {
+        addLog('Đang xử lý lệnh trước đó, vui lòng đợi...');
+        return;
+      }
+
+      isBusy = true;
+      try {
+        localStorage.setItem('moto_smartkey_pin', pin);
+        await refreshNonce();
+
+        const signedMsg = new Uint8Array(1 + extraBytes.length);
+        signedMsg[0] = cmdByte;
+        signedMsg.set(extraBytes, 1);
+
+        const fullHmacInput = new Uint8Array(currentNonce.length + signedMsg.length);
+        fullHmacInput.set(currentNonce, 0);
+        fullHmacInput.set(signedMsg, currentNonce.length);
+
+        const mac = await hmacSha256(pin, fullHmacInput);
+        const packet = new Uint8Array(mac.length + signedMsg.length);
+        packet.set(mac, 0);
+        packet.set(signedMsg, mac.length);
+
+        await commandChar.writeValueWithResponse(packet);
+      } catch (err) {
+        addLog(`Lỗi gửi lệnh: ${err.message || err}`);
+      } finally {
+        isBusy = false;
+      }
+    }
+
+    async function connectBle() {
+      try {
+        addLog('Đang quét tìm ESP32-MOTO-KEY...');
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ services: [SERVICE_UUID] }],
+          optionalServices: [SERVICE_UUID]
+        });
+
+        bleDevice.addEventListener('gattserverdisconnected', () => {
+          addLog('Đã ngắt kết nối BLE.');
+          setConnectedUi(false);
+        });
+
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        challengeChar = await service.getCharacteristic(CHAR_CHALLENGE_UUID);
+        commandChar   = await service.getCharacteristic(CHAR_COMMAND_UUID);
+        statusChar    = await service.getCharacteristic(CHAR_STATUS_UUID);
+
+        await challengeChar.startNotifications();
+        challengeChar.addEventListener('characteristicvaluechanged', (e) => {
+          const dv = e.target.value;
+          currentNonce = new Uint8Array(dv.buffer.slice(dv.byteOffset, dv.byteOffset + dv.byteLength));
+        });
+
+        await statusChar.startNotifications();
+        statusChar.addEventListener('characteristicvaluechanged', (e) => {
+          const text = dec.decode(e.target.value);
+          try { updateStatusUi(JSON.parse(text)); } catch {}
+        });
+
+        await refreshNonce();
+        const stDv = await statusChar.readValue();
+        try { updateStatusUi(JSON.parse(dec.decode(stDv))); } catch {}
+
+        setConnectedUi(true);
+        addLog('Kết nối BLE thành công!');
+      } catch (err) {
+        addLog(`Không thể kết nối: ${err.message || err}`);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedPin = localStorage.getItem('moto_smartkey_pin');
+      if (savedPin) $('pinInput').value = savedPin;
+
+      if (!window.isSecureContext || !navigator.bluetooth) {
+        const warn = $('browserWarn');
+        warn.style.display = 'block';
+        warn.innerHTML = 'Trình duyệt hiện tại chưa hỗ trợ <b>Web Bluetooth</b> hoặc chưa chạy ở ngữ cảnh bảo mật (<code>https://</code> hoặc <code>localhost</code>). Hãy dùng <b>Chrome trên Android/PC</b> qua HTTPS/localhost (hoặc <b>Bluefy</b> trên iOS).';
+      }
+
+      $('btnConnect').addEventListener('click', connectBle);
+      $('btnDisconnect').addEventListener('click', () => bleDevice?.gatt?.disconnect());
+      $('btnAuth').addEventListener('click', () => sendSignedCommand(CMD.AUTH_PING));
+      $('btnUnlock').addEventListener('click', () => sendSignedCommand(CMD.UNLOCK));
+      $('btnLock').addEventListener('click', () => sendSignedCommand(CMD.LOCK));
+      $('btnFind').addEventListener('click', () => sendSignedCommand(CMD.FIND_BIKE));
+      $('btnStart').addEventListener('click', () => {
+        if (confirm('Xác nhận kích xung đề máy (750ms)? Hãy đảm bảo xe đang ở số N / bóp phanh.')) {
+          sendSignedCommand(CMD.START);
+        }
+      });
+
+      $('btnSaveProx').addEventListener('click', () => {
+        const enabled = $('proxEnabled').checked ? 1 : 0;
+        const unl = parseInt($('unlockRssi').value, 10);
+        const lck = parseInt($('lockRssi').value, 10);
+        if (Number.isNaN(unl) || Number.isNaN(lck) || (unl - lck) < 6) {
+          addLog('Lỗi: Ngưỡng mở phải lớn hơn ngưỡng khóa ít nhất 6 dBm.');
+          return;
+        }
+        const signed = new Int8Array([unl, lck]);
+        const unsigned = new Uint8Array(signed.buffer);
+        sendSignedCommand(CMD.SET_PROX, new Uint8Array([enabled, unsigned[0], unsigned[1]]));
+      });
+
+      $('btnChangePin').addEventListener('click', async () => {
+        const newPin = $('newPinInput').value.trim();
+        if (newPin.length < 4 || newPin.length > 12) {
+          addLog('Lỗi: PIN mới phải dài 4–12 ký tự.');
+          return;
+        }
+        await sendSignedCommand(CMD.CHANGE_PIN, enc.encode(newPin));
+        $('pinInput').value = newPin;
+        localStorage.setItem('moto_smartkey_pin', newPin);
+        $('newPinInput').value = '';
+      });
+    });
+  </script>
+</body>
+</html>
