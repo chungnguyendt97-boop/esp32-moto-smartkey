@@ -25,9 +25,10 @@ Hệ thống khóa thông minh cho xe máy sử dụng **ESP32** và **điện t
 - [include/moto_controller.h](include/moto_controller.h) & [src/moto_controller.cpp](src/moto_controller.cpp) — Điều khiển relay không chặn, nút nhấn, cảm biến, đo áp ắc quy
 - [include/ble_service.h](include/ble_service.h) & [src/ble_service.cpp](src/ble_service.cpp) — BLE GATT Server (`ESP32-MOTO-KEY`), xử lý hàng đợi lệnh và Proximity RSSI
 - [src/main.cpp](src/main.cpp) — Điểm khởi chạy chính
-- [webapp/index.html](webapp/index.html) — Giao diện điều khiển trên trình duyệt qua Web Bluetooth
+- [webapp/index.html](webapp/index.html) — Giao diện Web App / PWA điều khiển trên trình duyệt qua Web Bluetooth (hỗ trợ cài ra màn hình chính & chạy offline sau lần mở đầu tiên)
 - [mobile_app/](mobile_app/README.md) — Ứng dụng Flutter (Android/iOS) giao tiếp BLE trực tiếp không cần web
 - [.github/workflows/build-mobile.yml](.github/workflows/build-mobile.yml) — GitHub Actions CI tự động build file `.apk` (Android) và `.ipa` (iOS)
+- [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml) — GitHub Actions CI tự động triển khai `webapp/` lên **GitHub Pages** (`https://`)
 - [docs/SO_DO_MACH.md](docs/SO_DO_MACH.md) — Sơ đồ đấu nối phần cứng và lưu ý an toàn điện xe máy
 
 ---
@@ -54,7 +55,10 @@ Web Bluetooth API yêu cầu trình duyệt hỗ trợ và chạy ở ngữ cả
 - **Chạy thử từ máy tính (USB)**:
   1. Chạy `.\webapp\serve.ps1` (mở server tại `http://localhost:8080`).
   2. Trên máy tính mở Chrome vào `http://localhost:8080`, hoặc dùng cáp USB với Android (`adb reverse tcp:8080 tcp:8080`) rồi mở `http://localhost:8080` trên Chrome điện thoại.
-- **Dùng thực tế ngoài đường**: Đưa thư mục `webapp/` (chỉ có 1 file `index.html`) lên **GitHub Pages**, **Cloudflare Pages**, hoặc **Netlify** để có đường dẫn `https://` mở mọi lúc từ điện thoại (không cần Internet lúc kết nối BLE sau khi trang đã tải hoặc lưu cache).
+- **Dùng thực tế ngoài đường (GitHub Pages PWA)**:
+  1. Trên GitHub vào **Settings -> Pages -> Build and deployment -> Source**, chọn **GitHub Actions**.
+  2. Khi push lên `main`, workflow [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml) sẽ tự xuất bản Web App lên địa chỉ `https://<username>.github.io/<repo>/`.
+  3. Mở link đó trên **Chrome/Edge (Android)** (có thể chọn *Thêm vào màn hình chính / Cài đặt ứng dụng* để dùng offline như app) hoặc trình duyệt **Bluefy (iPhone/iPad)** — nhớ bật Bluetooth (và Vị trí nếu Android yêu cầu).
 
 > [!NOTE]
 > Trình duyệt web sẽ tạm dừng kết nối Web Bluetooth khi bạn khóa màn hình điện thoại lâu. Nếu bạn muốn mở khóa tự động hoàn toàn **khi điện thoại vẫn nằm trong túi quần tắt màn hình**, hãy phát triển thêm bước tiếp theo là app mobile chạy nền (Android Foreground Service / Flutter BLE) kết nối vào đúng bộ GATT UUID của firmware này.

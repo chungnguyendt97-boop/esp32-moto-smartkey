@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b111e" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>ESP32 Moto Smartkey</title>
   <style>
     :root {
@@ -418,6 +421,10 @@
     window.addEventListener('DOMContentLoaded', () => {
       const savedPin = localStorage.getItem('moto_smartkey_pin');
       if (savedPin) $('pinInput').value = savedPin;
+
+      if ('serviceWorker' in navigator && window.isSecureContext) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
 
       if (!window.isSecureContext || !navigator.bluetooth) {
         const warn = $('browserWarn');
