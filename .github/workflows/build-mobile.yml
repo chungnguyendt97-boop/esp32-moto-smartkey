@@ -64,7 +64,7 @@ jobs:
   build_ios:
     name: Build iOS Unsigned IPA
     runs-on: macos-latest
-    if: (github.event_name == 'workflow_dispatch' && inputs.build_ios) || startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name != 'workflow_dispatch' || inputs.build_ios
     defaults:
       run:
         working-directory: mobile_app
